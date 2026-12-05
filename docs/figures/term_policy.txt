@@ -1,0 +1,28 @@
+state  left, front, right               best action    Q  second
+   0  left near, front near, right near turn right    -0.09  -2.64
+   1  left near, front near, right mid turn right     0.34  -1.93
+   2  left near, front near, right far turn right     0.03  -1.49
+   3  left near, front mid, right near arc right      0.04  -0.04
+   4  left near, front mid, right mid  turn right     0.62   0.06
+   5  left near, front mid, right far  turn right     1.49   0.99
+   6  left near, front far, right near arc right      0.26   0.00
+   7  left near, front far, right mid  turn right     1.58   0.21
+   8  left near, front far, right far  turn right     1.84   0.56
+   9  left mid, front near, right near turn right    -0.25  -4.42
+  10  left mid, front near, right mid  turn right     0.07  -1.60
+  11  left mid, front near, right far  ahead          0.78   0.00
+  12  left mid, front mid, right near  turn left     -0.03  -0.39
+  13  left mid, front mid, right mid   ahead          1.23   0.67
+  14  left mid, front mid, right far   turn right     1.53   1.30
+  15  left mid, front far, right near  turn left      0.15  -0.05
+  16  left mid, front far, right mid   arc right      1.94   1.94
+  17  left mid, front far, right far   ahead          2.46   2.15
+  18  left far, front near, right near turn left      0.27  -2.88
+  19  left far, front near, right mid  arc right      0.02   0.00
+  20  left far, front near, right far  (never seen)   0.00   0.00
+  21  left far, front mid, right near  turn left      0.35   0.23
+  22  left far, front mid, right mid   turn left      1.41   1.14
+  23  left far, front mid, right far   ahead          1.63   1.24
+  24  left far, front far, right near  turn left      1.12   0.50
+  25  left far, front far, right mid   ahead          2.33   1.88
+  26  left far, front far, right far   ahead          2.62   2.37

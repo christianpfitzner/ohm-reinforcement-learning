@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>ohm_reinforcement_learning</name>
+  <version>0.1.0</version>
+  <description>Lab 'Reinforcement learning' on the mecanum-lab simulator: tabular Q-learning, first on a grid, then
+    for a robot that learns from its laser scan to drive without touching a wall (180 minutes, Intelligente
+    Robotik).</description>
+  <maintainer email="christian.pfitzner@th-nuernberg.de">Christian Pfitzner</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <!-- The simulator (repository ir-mecanum-lab, package mecanum_lab) is a separate checkout next door and
+       deliberately not a depend, as in ohm-odometry: ohm_reinforcement_learning/paths.py finds it. -->
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "LAB 'Reinforcement learning': the simulator side of launch/rl.launch.py world:=rooms.",
+    "",
+    "  world rooms         the simulator's hall rooms (lab 5): six rooms and a corridor, 22 x 16 m;",
+    "                      the robot has never been in it, it learned in the course",
+    "  spawns              the start in the upper left room, heading 0",
+    "  debug_truth         /<robot>/truth: the monitor measures the path with it",
+    "  gui_rate 10         the window draws 10 frames per second: old laptops"
+  ],
+  "world": "rooms",
+  "gui_rate": 10,
+  "debug_truth": true,
+  "spawns": [[5.25, 13.75, 0.0]],
+  "view": {
+    "layers": {
+      "scan": true
+    }
+  }
+}

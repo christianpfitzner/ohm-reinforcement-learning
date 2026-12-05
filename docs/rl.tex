@@ -1,0 +1,536 @@
+% Lab 6 of Intelligent Robotics (ASY2): tabular Q-learning, on the grid of the script and for the robot in the simulator.
+% Build: make  (latexmk -pdf). Figures are TikZ files in figures/, made by tools/make_figures.py.
+\documentclass[11pt,a4paper,parskip=half]{scrartcl}
+\usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[sfdefault,lining]{FiraSans}
+\usepackage[scale=0.88]{FiraMono}
+\usepackage[a4paper,left=2.4cm,right=2.4cm,top=2.6cm,bottom=2.6cm,headsep=0.8cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,array,tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,shapes.geometric}
+\usepackage[skins,breakable]{tcolorbox}
+\usepackage{fontawesome5}
+\usepackage[font=small,labelfont={bf,color=ohmred},skip=4pt]{caption}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[headsepline=0.4pt]{scrlayer-scrpage}
+\usepackage[colorlinks=true,linkcolor=ohmred,urlcolor=ohmred]{hyperref}
+\usepackage{cleveref}
+
+% ---------------------------------------------------------------- colours and headings
+\definecolor{ohmred}{HTML}{C8372D}
+\definecolor{ohmgreen}{HTML}{2E8B57}
+\definecolor{ohmamber}{HTML}{D98E04}
+\definecolor{ohmgrey}{HTML}{5A5A5A}
+\addtokomafont{disposition}{\color{ohmred}}
+\addtokomafont{section}{\Large}
+\addtokomafont{subsection}{\large}
+\setkomafont{pageheadfoot}{\small\color{ohmgrey}}
+\setkomafont{pagenumber}{\small\bfseries\color{ohmred}}
+\clearpairofpagestyles
+\ihead{Intelligent Robotics (ASY2) · Lab 6}
+\ohead{Reinforcement learning}
+\ofoot{\pagemark}
+\pagestyle{scrheadings}
+
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, keepspaces=true,
+        showstringspaces=false, breaklines=true, frame=none, backgroundcolor=\color{black!5},
+        xleftmargin=8pt, xrightmargin=8pt, framexleftmargin=6pt, framexrightmargin=6pt,
+        aboveskip=4pt, belowskip=4pt}
+
+\newcommand{\thema}[1]{\texttt{#1}}
+\newcommand{\datei}[1]{\texttt{#1}}
+\newcommand{\minutes}[1]{\hfill{\normalsize\mdseries\color{ohmgrey}\faClock[regular]~#1 min}}
+
+% ---------------------------------------------------------------- boxes
+\tcbset{base/.style={enhanced, breakable, boxrule=0pt, arc=1.5pt, left=8pt, right=8pt,
+        top=5pt, bottom=5pt, before skip=8pt, after skip=8pt}}
+% \begin{todo}{1.2}: the block STUDENT 1.2, with its hint command at the end of the last line
+\newcommand{\hintcmd}[1]{\unskip\nobreak\hfil\penalty50\hskip1em\null\nobreak\hfil
+        \mbox{\small\color{ohmgrey}\faLightbulb[regular]~\texttt{python3 hint.py #1}}{\parfillskip=0pt\par}}
+\newtcolorbox{todo}[1]{base, colback=ohmred!5, borderline west={2.5pt}{0pt}{ohmred},
+        title={\faPen~STUDENT #1}, coltitle=ohmred, colbacktitle=ohmred!5, fonttitle=\bfseries,
+        attach title to upper={\quad}, after upper={\hintcmd{#1}}}
+\newtcolorbox{script}[1]{base, colback=black!3, borderline west={2.5pt}{0pt}{ohmgrey},
+        title={\faBook~Lecture script, #1}, coltitle=ohmgrey, colbacktitle=black!3,
+        fonttitle=\small\bfseries, toptitle=2pt, bottomtitle=0pt}
+\newtcolorbox{note}{base, colback=ohmamber!8, borderline west={2.5pt}{0pt}{ohmamber}}
+\newtcolorbox{checkpoint}{base, colback=ohmgreen!7, borderline west={2.5pt}{0pt}{ohmgreen},
+        title={\faCheckCircle[regular]~Checkpoint}, coltitle=ohmgreen, colbacktitle=ohmgreen!7,
+        fonttitle=\bfseries, attach title to upper={\quad}}
+
+% \running{<terminal 1>}{<terminal 2>}: what the terminals run during a task (empty: nothing)
+\newcommand{\running}[2]{\begin{tcolorbox}[base, colback=black!3, borderline west={2.5pt}{0pt}{ohmgrey},
+        title={\faTerminal~Running}, coltitle=ohmgrey, colbacktitle=black!3, fonttitle=\small\bfseries,
+        toptitle=2pt, bottomtitle=0pt, fontupper=\small]
+  \begin{tabularx}{\linewidth}{@{}>{\color{ohmgrey}}l >{\raggedright\arraybackslash}X@{}}
+    terminal 1 & \texttt{#1} \\
+    terminal 2 & \texttt{#2}
+  \end{tabularx}
+\end{tcolorbox}}
+% \expected[<caption>]{<name>}: the run (figures/run_<name>.tikz) and the terminal (figures/term_<name>.txt)
+\newtcolorbox{seebox}{base, colback=ohmgreen!3, borderline west={2.5pt}{0pt}{ohmgreen!60},
+        title={\faEye[regular]~What you should see}, coltitle=ohmgreen!80!black, colbacktitle=ohmgreen!3,
+        fonttitle=\small\bfseries, toptitle=2pt, bottomtitle=0pt, breakable=false}
+\newcommand{\expected}[2][]{\begin{seebox}
+  \centering\input{figures/run_#2.tikz}\par\smallskip
+  \raggedright{\footnotesize\color{ohmgrey}#1 The monitor in terminal 1 (the numbers change from run to run):}
+  \lstinputlisting[basicstyle=\ttfamily\scriptsize, aboveskip=2pt, belowskip=0pt, xleftmargin=4pt,
+                   framexleftmargin=3pt, breakindent=1.5em]{figures/term_#2.txt}
+\end{seebox}}
+
+\setlist[enumerate,1]{leftmargin=*,itemsep=3pt,topsep=2pt}
+\setlist[itemize,1]{leftmargin=*,itemsep=2pt,topsep=2pt}
+
+\begin{document}
+\sloppy
+
+% ---------------------------------------------------------------- title
+\begin{tcolorbox}[enhanced, colback=ohmred, colframe=ohmred, arc=0pt, left=14pt, right=14pt,
+                  top=12pt, bottom=12pt, fontupper=\color{white}]
+  {\small Intelligent Robotics (ASY2) · Lab 6}\\[6pt]
+  {\LARGE\bfseries Reinforcement learning}\\[4pt]
+  {\large Nobody tells the robot how to drive: it learns it from rewards}
+\end{tcolorbox}
+
+\noindent
+\begin{tabular}{@{}>{\color{ohmgrey}}l l@{\hspace{2.4em}}>{\color{ohmgrey}}l l@{}}
+  \faClock[regular]~Duration & 180 minutes & \faUsers~Work in & pairs \\
+  \faBook~Script & Cycle 7, section 7.1 & \faFolderOpen[regular]~Files & \datei{ohm\_reinforcement\_learning/student/}
+\end{tabular}
+
+\section{Overview}
+In lab 5 you wrote down how the robot avoids a wall. Here nobody writes it down. The robot tries, crashes, and
+learns from a number, the reward, which of its actions pay off in which situation. The method is the
+Q-learning of the script: a table with one value per state and action, improved after every step.
+\begin{itemize}
+  \item \textbf{Task 0}, the grid of the script: Q-learning on 20 cells, no robot. You watch the values spread
+        from the goal.
+  \item \textbf{Task 1}, the robot as a Markov decision process: what it sees (27 states from the laser scan),
+        what it can do (5 actions), what it is told (the reward).
+  \item \textbf{Task 2}, training: the robot learns in the course (\cref{fig:course}), in the simulator without a
+        window, about 200 times faster than real time. Two minutes are some hours of driving.
+  \item \textbf{Task 3}, the table drives: with ROS, in the simulator window, first in the course, then in the
+        hall of lab 5, which the robot has never seen.
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/course.tikz}
+  \caption{The course, the hall the robot learns in, 12\,m \(\times\) 9\,m: walls (dark) and five round
+    pillars (amber). In the training every episode starts at a random free pose; with ROS the robot starts at
+    the red arrow.}
+  \label{fig:course}
+\end{figure}
+
+\begin{table}[ht]\centering
+\caption{Schedule.}
+\label{tab:schedule}
+\begin{tabular}{@{}rll@{}}
+\toprule
+min & task & done when \\
+\midrule
+0--10 & Getting started & the grid runs \\
+10--45 & \cref{sec:task0} The grid & \cref{tab:grid} is filled in \\
+45--85 & \cref{sec:task1} The robot as an MDP & \thema{python3 check.py 1} passes \\
+85--95 & break & \\
+95--140 & \cref{sec:task2} Training & \cref{tab:train} is filled in \\
+140--170 & \cref{sec:task3} The table drives & \cref{tab:drive} is filled in \\
+170--180 & \cref{sec:extra} Extra task: reward hacking & if time is left \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Notation} as in the script. In the code the names are short:
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+script & code & \\
+\midrule
+\(s\), \(a\), \(r\), \(s'\) & \thema{s}, \thema{a}, \thema{r}, \thema{s\_next} & state, action, reward, the next state \\
+\(Q(s, a)\) & \thema{q[s, a]} & the table: one row per state, one column per action \\
+\(\alpha\), \(\gamma\), \(\varepsilon\) & \thema{alpha}, \thema{gamma}, \thema{epsilon} & learning rate, discount factor, exploration \\
+\(V(s) = \max_a Q(s, a)\) & \thema{np.max(q[s])} & the value of a state \\
+\bottomrule
+\end{tabular}
+\end{center}
+States and actions are numbers: \thema{s} is a row of the table, \thema{a} a column.
+
+\newpage
+\section{Getting started}
+\paragraph{Your own copy.} Fork \datei{ohm-reinforcement-learning} on GitHub (button \emph{Fork} at the top
+right), then clone your fork into the \datei{src/} folder of your workspace. Update the simulator:
+\begin{lstlisting}
+git clone git@github.com:<your-name>/ohm-reinforcement-learning.git
+\end{lstlisting}
+\begin{lstlisting}
+git -C ir-mecanum-lab pull
+\end{lstlisting}
+Commit after every task and push, so nothing is lost at the end of the session.
+
+\paragraph{Build.} Build once, then source the workspace in every new terminal:
+\begin{lstlisting}
+colcon build --symlink-install --packages-select mecanum_lab_interfaces mecanum_lab ohm_reinforcement_learning
+\end{lstlisting}
+\begin{lstlisting}
+source install/setup.bash
+\end{lstlisting}
+You do not need to build again after a change to your code.
+
+\paragraph{Your files.} \datei{student/gridworld.py} (task 0), \datei{student/robot\_mdp.py} (task 1) and
+\datei{student/train.py} (task 2). You write only the few lines in the middle, marked
+\begin{lstlisting}
+# the TD target: r + gamma * the largest Q of s_next, ...
+# TODO STUDENT 0.2
+raise NotImplementedError("STUDENT 0.2")
+\end{lstlisting}
+The comment above it says in words what goes there; the equation is in the task of this handout. Replace the
+\thema{raise} line by your code. Tasks 0 to 2 need no ROS and no window: they run in the folder
+\datei{ohm-reinforcement-learning} with \thema{python3}.
+
+\begin{note}
+\textbf{numpy}: \thema{q} is a 2D array, \thema{q[s]} the row of state \thema{s}, \thema{q[s, a]} one entry.
+\thema{np.max(q[s])} is the largest value of the row, \thema{np.argmax(q[s])} its column, the best action.
+\thema{a[mask]} keeps the entries where the bool array \thema{mask} is \thema{True}. A random generator
+\thema{rng}: \thema{rng.random()} is a number in \([0, 1)\), \thema{rng.integers(n)} one of \(0 \dots n-1\).
+\end{note}
+
+\paragraph{Self check.} The tests try your functions on small made-up cases. In the folder
+\datei{ohm-reinforcement-learning}:
+\begin{lstlisting}
+python3 check.py 0.2
+\end{lstlisting}
+\thema{check.py 0.2} runs the tests of block 0.2 and shows what went wrong, \thema{check.py 1} lists every block
+of task 1 as \emph{empty}, \emph{fails} or \emph{passes}, \thema{check.py} alone every block of the lab.
+
+\paragraph{Hints.} Stuck? Every block has three hints: the idea, how to write it in Python, and at last
+the code. Each call opens the next one:
+\begin{lstlisting}
+python3 hint.py 0.2
+\end{lstlisting}
+\thema{python3 hint.py} alone shows the hints you have opened. Try on your own first: the hints notice
+when you ask too early.
+
+\paragraph{Terminals.} Tasks 0 to 2 need one terminal in the folder \datei{ohm-reinforcement-learning}. Task 3
+needs two more, sourced: the simulator and the monitor in terminal 1, the robot in terminal 2.
+
+\clearpage
+\section{Task 0: Q-learning on the grid\minutes{35}}
+\label{sec:task0}
+\running{}{python3 student/gridworld.py}
+
+\begin{script}{section 7.1, the running example, (7.4) and (7.5)}
+The robot on a grid of \(5 \times 4\) cells must reach the goal G and avoid the pit X. Every step gives
+\(-0.1\), the goal \(+10\), the pit \(-10\). Bellman: the value of an action is the reward now plus the
+discounted value of where it leads,
+\begin{equation*}
+  Q^*(s, a) = R(s, a) + \gamma \max_{a'} Q^*(s', a') . \tag{7.4}
+\end{equation*}
+Q-learning moves its estimate a fraction \(\alpha\) towards that target after every step
+\((s, a, r, s')\):
+\begin{equation*}
+  Q(s, a) \leftarrow Q(s, a) + \alpha \bigl[\, r + \gamma \max_{a'} Q(s', a') - Q(s, a) \,\bigr]. \tag{7.5}
+\end{equation*}
+The bracket is the TD error, \(r + \gamma \max_{a'} Q(s', a')\) the TD target. \(\varepsilon\)-greedy: with
+probability \(\varepsilon\) a random action, otherwise \(\arg\max_a Q(s, a)\).
+\end{script}
+
+The grid of \datei{gridworld.py} is the one of the script: S at the bottom left, an obstacle in the middle, G at
+the top right and the pit X right below it. In G the next action gets \(+10\) and the episode ends, in X
+\(-10\). An episode that ends has no \(s'\) to look ahead from: then the TD target is \(r\) alone.
+
+\begin{todo}{0.1}
+\datei{gridworld.py}, \thema{epsilon\_greedy(q\_row, epsilon, rng)}: with probability \thema{epsilon} a random
+action, otherwise the one with the largest Q.
+\end{todo}
+
+\begin{todo}{0.2}
+\datei{gridworld.py}, \thema{td\_update(q, s, a, r, s\_next, done, alpha, gamma)}: the TD target, the TD error and
+the update (7.5). The target is \thema{r} alone when \thema{done}. Return the TD error.
+\end{todo}
+
+The worked example of the script is the first test: \(Q(s, a) = 4.0\), \(r = -0.1\),
+\(\max_{a'} Q(s', a') = 8.0\), \(\gamma = 0.9\), \(\alpha = 0.5\) gives 5.55. Then run the grid. It trains with
+\(\alpha = 0.5\), \(\gamma = 0.9\), \(\varepsilon = 0.2\) and prints the values \(V = \max_a Q\) and the greedy
+action of every cell after 10, 100 and 1000 episodes (\cref{fig:grid}).
+
+\begin{figure}[ht]
+  \centering
+  \begin{tabular}{@{}c@{\hspace{1.2em}}c@{\hspace{1.2em}}c@{}}
+    \resizebox{0.31\linewidth}{!}{\input{figures/grid_10.tikz}} &
+    \resizebox{0.31\linewidth}{!}{\input{figures/grid_100.tikz}} &
+    \resizebox{0.31\linewidth}{!}{\input{figures/grid_1000.tikz}} \\
+    10 episodes & 100 episodes & 1000 episodes
+  \end{tabular}
+  \caption{The grid after 10, 100 and 1000 episodes: \(V = \max_a Q\) in every cell (green: high), the arrow the
+    greedy action. White cells were never left yet. What \thema{python3 student/gridworld.py} prints in numbers.}
+  \label{fig:grid}
+\end{figure}
+
+\begin{table}[ht]\centering
+\renewcommand{\arraystretch}{1.4}
+\caption{The top row after 1000 episodes. Fill in.}
+\label{tab:grid}
+\begin{tabular}{@{}p{4.2cm}p{2.2cm}p{2.2cm}p{2.2cm}p{2.2cm}@{}}
+\toprule
+cell & G & 1 left of G & 2 left & 3 left \\
+\midrule
+\(V\) from \thema{gridworld.py} & & & & \\
+\(V(n)\) of the script, by hand & 10 & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item The script computes the corridor \(V(n) = -0.1\,(1 + \gamma + \dots + \gamma^{n-1}) + \gamma^n \cdot 10\).
+        Compute \(V(1)\), \(V(2)\), \(V(3)\) and compare with the top row.
+  \item After 10 episodes only a few cells near G have a value. Why does the value come from the goal and
+        spread backwards? Which equation makes it spread?
+  \item The robot explored with \(\varepsilon = 0.2\) all the time, so it also stepped into the pit now and
+        then. Why are the values of the top row still exactly those of the best path?
+  \item Which way does the greedy path take from S, and why not the one along the pit?
+\end{itemize}
+
+\begin{checkpoint}
+\thema{python3 check.py 0} passes. Q-learning finds the values of the best path from rewards alone, without a model
+of the grid.
+\end{checkpoint}
+
+\clearpage
+\section{Task 1: the robot as an MDP\minutes{40}}
+\label{sec:task1}
+\running{}{python3 check.py 1}
+
+\begin{script}{section 7.1, the Markov decision process}
+An MDP is \((S, A, P, R, \gamma)\): the states, the actions, the transitions \(P(s' \mid s, a)\), the reward and
+the discount factor. Markov: the next state depends only on the state and the action now, not on the history.
+In robotics \(P\) is unknown, and the robot sees sensor data, not the true state.
+\end{script}
+
+Q-learning needs a table, so the states and actions must be few. The robot does not know where it is. It only
+knows what its laser sees, and of that only three numbers (\cref{fig:sectors}): the nearest echo on the left
+(20\(^\circ\) to 80\(^\circ\)), in front (\(-20^\circ\) to 20\(^\circ\)) and on the right (\(-80^\circ\) to
+\(-20^\circ\)), each as \emph{near} (below 0.35\,m), \emph{mid} (below 0.7\,m) or \emph{far}. Three digits
+with three values each:
+\begin{equation*}
+  s = 9\,d_\text{left} + 3\,d_\text{front} + d_\text{right}, \qquad d \in \{0 \text{ near}, 1 \text{ mid}, 2
+  \text{ far}\}, \qquad s \in \{0, \dots, 26\}.
+\end{equation*}
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/sectors.tikz}
+  \caption{The robot from above, ahead to the right. Three sectors of the scan, each split at 0.35\,m and 0.7\,m.
+    Behind the robot and at its sides (beyond \(\pm80^\circ\)) it sees nothing that counts.}
+  \label{fig:sectors}
+\end{figure}
+
+\begin{todo}{1.1}
+\datei{robot\_mdp.py}, \thema{sector\_distances(angles, ranges)}: for every sector of \thema{SECTORS} the
+smallest range of the beams with \(\text{lo} \le \phi \le \text{hi}\).
+\end{todo}
+
+\begin{todo}{1.2}
+\datei{robot\_mdp.py}, \thema{state(angles, ranges)}: the digit of each distance with \thema{BINS}, then
+\(s = 9\,d_\text{left} + 3\,d_\text{front} + d_\text{right}\).
+\end{todo}
+
+\paragraph{Actions.} Five, each held for 0.2\,s: the robot decides five times a second. The mecanum robot could
+also drive sideways; here it drives like a car.
+\begin{center}\small
+\begin{tabular}{@{}rlrrl@{}}
+\toprule
+\(a\) & name & \(v_x\) in m/s & \(\omega\) in rad/s & reward without a crash \\
+\midrule
+0 & ahead & 0.4 & 0 & \(+0.3\) \\
+1, 2 & arc left, arc right & 0.25 & \(\pm0.8\) & 0 \\
+3, 4 & turn left, turn right & 0 & \(\pm1.5\) & \(-0.1\) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Reward.} A crash, any touch of a wall or a pillar, costs \(-10\) and ends the episode. Otherwise the
+table above: driving ahead pays, turning on the spot costs. This is the only place where you say what you want.
+
+\begin{todo}{1.3}
+\datei{robot\_mdp.py}, \thema{reward(action, crashed)}: \thema{CRASH} for a crash, else \thema{AHEAD},
+\thema{ARC} or \thema{TURN} by the kind of action.
+\end{todo}
+
+\begin{itemize}
+  \item What is the state when the robot stands in the middle of an empty hall? Right in front of a wall, with
+        the wall on its left too?
+  \item The robot drives along a wall on its left at 0.5\,m, and in another place it drives towards that wall at
+        30\(^\circ\). Is the state different? What does that mean for the Markov property?
+  \item Why not 3 sectors with 10 levels each? Count the entries of the table.
+\end{itemize}
+
+\begin{checkpoint}
+\thema{python3 check.py 1} passes. 27 states \(\times\) 5 actions: the table has 135 entries, and the robot will
+fill them in by driving.
+\end{checkpoint}
+
+\clearpage
+\section{Task 2: training in the course\minutes{45}}
+\label{sec:task2}
+\running{}{python3 student/train.py}
+
+The robot learns without a window and without ROS: \thema{env.Hall} steps the engine of the simulator, the same
+walls and the same physics, as fast as the computer can. An episode starts at a random free pose in the course and
+ends with a crash or after 250 actions (50\,s). \(\varepsilon\) falls from 1 (only random actions) to 0.05 over the
+first half of the 600 episodes, then stays. \(\alpha = 0.2\), \(\gamma = 0.9\).
+
+One step of the robot is the loop of task 0, written out: choose, drive, be told, look, learn, go on.
+
+\begin{todo}{2.1}
+\datei{train.py}, \thema{run\_episode(...)}: the action \thema{a} with your \thema{epsilon\_greedy}; drive it
+with \thema{hall.step(vx, omega)}; the reward with \thema{reward\_fn}; the new state with your \thema{state};
+\thema{td\_update} (\thema{done} is the crash); then \thema{s = s\_next}.
+\end{todo}
+
+Run it. It takes one or two minutes, prints every 50 episodes, then drives 20 times 60\,s without exploration
+(the test) and prints the best action of every state. It writes the table to \datei{runs/q\_course.npy} and the
+learning curve to \datei{runs/learning\_course.png} (\cref{fig:learning}).
+
+\begin{figure}[ht]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/learning.tikz}}
+  \caption{The training: the return of every episode (grey) and its mean over 25 episodes (red), and the crashes
+    per 25 episodes. Left of the dashed line the robot still explores a lot.}
+  \label{fig:learning}
+\end{figure}
+
+\begin{seebox}
+  \raggedright{\footnotesize\color{ohmgrey}\thema{python3 student/train.py} (the numbers change from run to
+    run):}
+  \lstinputlisting[basicstyle=\ttfamily\scriptsize, aboveskip=2pt, belowskip=0pt, xleftmargin=4pt,
+                   framexleftmargin=3pt, breakindent=1.5em]{figures/term_train.txt}
+\end{seebox}
+
+Then train with other values and fill in \cref{tab:train}: \thema{-{}-gamma 0.5}, \thema{-{}-gamma 0.99},
+\thema{-{}-episodes 200}. Give every run a name, so it does not overwrite the first table:
+\begin{lstlisting}
+python3 student/train.py --gamma 0.5 --name gamma05
+\end{lstlisting}
+
+\begin{table}[ht]\centering
+\renewcommand{\arraystretch}{1.4}
+\caption{Training in the course. Fill in from the last lines of \thema{train.py}.}
+\label{tab:train}
+\begin{tabular}{@{}p{3.6cm}p{2.8cm}p{3.0cm}p{5.0cm}@{}}
+\toprule
+run & crashes in the test & m per drive & best action in state 26 (all far) \\
+\midrule
+default & & & \\
+\thema{-{}-gamma 0.5} & & & \\
+\thema{-{}-gamma 0.99} & & & \\
+\thema{-{}-episodes 200} & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item The first 150 episodes nearly all end in a crash. Why? Why does the return rise so steeply around
+        episode 250?
+  \item Even at the end some training episodes crash, more than in the test. Why?
+  \item Look at the best actions of the table. Which states make sense to you? Find one that does not, and
+        explain how the robot came to it.
+  \item Some states may be \emph{never seen}. Which ones, and why are they rare in the course?
+  \item \(\gamma = 0.5\) looks about two steps ahead, \(\gamma = 0.99\) about a hundred. What does that change
+        for a robot that is still 1\,m from a wall?
+\end{itemize}
+
+\begin{checkpoint}
+\thema{python3 check.py 2} passes, and the test of your table crashes in at most a few of 20 drives. Nobody wrote a
+rule like ``turn when the front is near''. The robot found it in the rewards.
+\end{checkpoint}
+
+\clearpage
+\section{Task 3: the table drives\minutes{30}}
+\label{sec:task3}
+\running{ros2 launch ohm\_reinforcement\_learning rl.launch.py}{ros2 run ohm\_reinforcement\_learning drive\_node.py}
+
+Now with ROS and in the window. \datei{drive\_node.py} is given: five times a second it takes the newest scan,
+makes the state with your \thema{state()} and sends the action with the largest Q of \datei{runs/q\_course.npy}.
+Terminal 2 prints the state and the action, terminal 1 the monitor: the path driven, the nearest echo, the wall
+contacts and how often the robot chose ahead, an arc or a turn. In terminal 1:
+\begin{lstlisting}
+ros2 launch ohm_reinforcement_learning rl.launch.py
+\end{lstlisting}
+In terminal 2:
+\begin{lstlisting}
+ros2 run ohm_reinforcement_learning drive_node.py
+\end{lstlisting}
+Let it drive two minutes. A contact now and then is possible: the test of task 2 showed how often your table
+touches a wall. Then stop both and start terminal 1 in the hall of lab 5, which the robot has never seen:
+\begin{lstlisting}
+ros2 launch ohm_reinforcement_learning rl.launch.py world:=rooms
+\end{lstlisting}
+
+\expected[The course, 60\,s from the start. Red: the path, black: the end. This table drives the lower corridor back and forth; after 44\,s it touches the lower pillar and then turns on the spot next to it.]{course}
+
+\expected[The hall \thema{rooms} of lab 5, 60\,s from the start in the upper left room.]{rooms}
+
+\begin{table}[ht]\centering
+\renewcommand{\arraystretch}{1.4}
+\caption{The table drives, two minutes each. Fill in from the monitor.}
+\label{tab:drive}
+\begin{tabular}{@{}p{3.0cm}p{2.0cm}p{2.4cm}p{1.8cm}p{5.4cm}@{}}
+\toprule
+hall & driven in m & nearest echo & contacts & ahead / arc / turn in \% \\
+\midrule
+course & & & & \\
+rooms & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item The training had 36 beams and one scan per action. The simulator now sends 360 beams, 20 times a second,
+        with noise. Why does the table still work?
+  \item Why does a table learned in the course drive in a hall it has never seen? What would have to be in the
+        state for that to fail?
+  \item Compare with the reactive navigation of lab 5. What does each of the two know about the hall, and who
+        wrote the rule that keeps the robot off the walls?
+  \item In the figure the robot gets stuck turning next to a pillar. Which state does it see there, and why does
+        turning not change it?
+  \item The robot drives, but it goes nowhere in particular. What would the state and the reward need so that
+        it drives to a goal?
+\end{itemize}
+
+\begin{checkpoint}
+The table drives the robot with ROS as it did in the training. A state built from what the robot sees, not from
+where it is, carries over to another hall.
+\end{checkpoint}
+
+\clearpage
+\section{Extra task: reward hacking\hfill{\normalsize\mdseries\color{ohmgrey}if time is left}}
+\label{sec:extra}
+\running{ros2 launch ohm\_reinforcement\_learning rl.launch.py}{ros2 run ohm\_reinforcement\_learning drive\_node.py -\kern0pt-ros-args -p table:=alive}
+
+The reward of task 1 says two things: do not crash, and drive ahead. A reward that only says ``stay alive'' looks
+as good: \(+0.1\) for every step without a crash, \(-10\) for a crash, whatever the action.
+
+\begin{todo}{Z.1}
+\datei{robot\_mdp.py}, \thema{reward\_alive(action, crashed)}: \thema{CRASH} for a crash, else \thema{ALIVE}.
+\end{todo}
+
+Train with it, then let that table drive in the course:
+\begin{lstlisting}
+python3 student/train.py --reward alive --name alive
+\end{lstlisting}
+
+\expected[The table of \thema{reward\_alive} in the course, 60\,s.]{alive}
+
+\begin{itemize}
+  \item What does the robot do? Is that what the reward asked for?
+  \item Why is this the best way to collect \(+0.1\) per step? Which action keeps the robot away from every wall?
+  \item The script calls this the hard part of RL: the reward is the only thing the robot knows about your
+        intention. Find another reward for this robot that looks right but is not.
+\end{itemize}
+\end{document}

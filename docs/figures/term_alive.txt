@@ -1,0 +1,7 @@
+terminal 1:
+[monitor]: t  10.0 s | driven  2.46 m | nearest 0.70 m | contacts 0 | ahead 0 arc 100 turn 0 %
+[monitor]: t  20.0 s | driven  4.96 m | nearest 0.69 m | contacts 0 | ahead 0 arc 100 turn 0 %
+[monitor]: t  30.0 s | driven  7.46 m | nearest 0.69 m | contacts 0 | ahead 0 arc 100 turn 0 %
+[monitor]: t  40.0 s | driven  9.95 m | nearest 0.68 m | contacts 0 | ahead 0 arc 100 turn 0 %
+[monitor]: t  50.0 s | driven 12.45 m | nearest 0.68 m | contacts 0 | ahead 0 arc 100 turn 0 %
+[monitor]: t  60.0 s | driven 14.95 m | nearest 0.68 m | contacts 0 | ahead 0 arc 100 turn 0 %
