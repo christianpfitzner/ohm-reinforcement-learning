@@ -95,7 +95,7 @@
                   top=12pt, bottom=12pt, fontupper=\color{white}]
   {\small Intelligent Robotics (ASY2) · Lab 6}\\[6pt]
   {\LARGE\bfseries Reinforcement learning}\\[4pt]
-  {\large Nobody tells the robot how to drive: it learns it from rewards}
+  {\large Tabular Q-learning on the grid of the script and for the robot in the simulator}
 \end{tcolorbox}
 
 \noindent
@@ -105,16 +105,16 @@
 \end{tabular}
 
 \section{Overview}
-In lab 5 you wrote down how the robot avoids a wall. Here nobody writes it down. The robot tries, crashes, and
-learns from a number, the reward, which of its actions pay off in which situation. The method is the
-Q-learning of the script: a table with one value per state and action, improved after every step.
+In lab 5 you wrote the rule that keeps the robot off the walls. Here the robot learns it: after every action it
+gets a number, the reward, and learns from it which action pays off in which state. The method is the Q-learning
+of the script: a table with one value per state and action, updated after every step.
 \begin{itemize}
   \item \textbf{Task 0}, the grid of the script: Q-learning on 20 cells, no robot. You watch the values spread
         from the goal.
   \item \textbf{Task 1}, the robot as a Markov decision process: what it sees (27 states from the laser scan),
         what it can do (5 actions), what it is told (the reward).
   \item \textbf{Task 2}, training: the robot learns in the course (\cref{fig:course}), in the simulator without a
-        window, about 200 times faster than real time. Two minutes are some hours of driving.
+        window, about 200 times faster than real time: 600 episodes in one to two minutes.
   \item \textbf{Task 3}, the table drives: with ROS, in the simulator window, first in the course, then in the
         hall of lab 5, which the robot has never seen.
   \item \textbf{Task 4}, a goal: the direction to the goal becomes part of the state, and the reward pays for
@@ -216,8 +216,9 @@ the code. Each call opens the next one:
 \begin{lstlisting}
 python3 hint.py 0.2
 \end{lstlisting}
-\thema{python3 hint.py} alone shows the hints you have opened. Try on your own first: the hints notice
-when you ask too early.
+\thema{python3 hint.py} alone shows the hints you have opened. The first hint of a block
+opens at once, the next one only after a try of your own (the \thema{raise} line is gone) and five minutes
+after the previous one.
 
 \paragraph{Terminals.} Tasks 0 to 2 need one terminal in the folder \datei{ohm-reinforcement-learning}. Tasks 3
 and 4 need two more, sourced: the simulator and the monitor in terminal 1, the robot in terminal 2.
@@ -300,8 +301,7 @@ cell & G & 1 left of G & 2 left & 3 left \\
 \end{itemize}
 
 \begin{checkpoint}
-\thema{python3 check.py 0} passes. Q-learning finds the values of the best path from rewards alone, without a model
-of the grid.
+\thema{python3 check.py 0} passes and \cref{tab:grid} is filled in.
 \end{checkpoint}
 
 \clearpage
@@ -358,7 +358,7 @@ also drive sideways; here it drives like a car.
 \end{center}
 
 \paragraph{Reward.} A crash, any touch of a wall or a pillar, costs \(-10\) and ends the episode. Otherwise the
-table above: driving ahead pays, turning on the spot costs. This is the only place where you say what you want.
+table above: driving ahead pays, turning on the spot costs.
 
 \begin{todo}{1.3}
 \datei{robot\_mdp.py}, \thema{reward(action, crashed)}: \thema{CRASH} for a crash, else \thema{AHEAD},
@@ -374,8 +374,7 @@ table above: driving ahead pays, turning on the spot costs. This is the only pla
 \end{itemize}
 
 \begin{checkpoint}
-\thema{python3 check.py 1} passes. 27 states \(\times\) 5 actions: the table has 135 entries, and the robot will
-fill them in by driving.
+\thema{python3 check.py 1} passes.
 \end{checkpoint}
 
 \clearpage
@@ -388,7 +387,8 @@ walls and the same physics, as fast as the computer can. An episode starts at a 
 ends with a crash or after 250 actions (50\,s). \(\varepsilon\) falls from 1 (only random actions) to 0.05 over the
 first half of the 600 episodes, then stays. \(\alpha = 0.2\), \(\gamma = 0.9\).
 
-One step of the robot is the loop of task 0, written out: choose, drive, be told, look, learn, go on.
+One step of the robot is one step of \thema{train} in \datei{gridworld.py}, with \thema{hall.step} in place of
+\thema{grid.step} and the state from your \thema{state}.
 
 \begin{todo}{2.1}
 \datei{train.py}, \thema{run\_episode(...)}: the action \thema{a} with your \thema{epsilon\_greedy}; drive it
@@ -449,8 +449,8 @@ default & & & \\
 \end{itemize}
 
 \begin{checkpoint}
-\thema{python3 check.py 2} passes, and the test of your table crashes in at most a few of 20 drives. Nobody wrote a
-rule like ``turn when the front is near''. The robot found it in the rewards.
+\thema{python3 check.py 2} passes, \cref{tab:train} is filled in, and the test of the default run crashes in at
+most 3 of 20 drives. More: train again with \thema{-{}-seed 2}.
 \end{checkpoint}
 
 \clearpage
@@ -507,8 +507,7 @@ rooms & & & & \\
 \end{itemize}
 
 \begin{checkpoint}
-The table drives the robot with ROS as it did in the training. A state built from what the robot sees, not from
-where it is, carries over to another hall.
+\cref{tab:drive} is filled in for both halls.
 \end{checkpoint}
 
 \clearpage
@@ -516,7 +515,7 @@ where it is, carries over to another hall.
 \label{sec:task4}
 \running{ros2 launch ohm\_reinforcement\_learning rl.launch.py}{ros2 run ohm\_reinforcement\_learning drive\_node.py -\kern0pt-ros-args -p task:=goal}
 
-So far the robot drives anywhere, as long as it touches nothing. Now it is to get somewhere. Two things change.
+Now the robot is to reach a goal. Two things change: the state and the reward.
 
 \paragraph{The state} gets one more digit: where the goal lies, seen from the robot. The angle \(\beta\) between
 the heading and the direction to the goal falls into one of five sectors: \emph{ahead} (\(|\beta| \le
@@ -533,9 +532,9 @@ although it is \(10^\circ\) to its right.
 0 to 4 in the order of \thema{GOAL\_SECTORS}.
 \end{todo}
 
-\paragraph{The reward.} The goal pays \(+10\) and ends the episode, a crash costs \(-10\) as before. On the way, a
-reward only at the goal would be found by chance and rarely: the robot is also paid for every step that brings
-it nearer. \thema{potential(pose, goal)} (given) says how good a pose is for the goal,
+\paragraph{The reward.} The goal pays \(+10\) and ends the episode, a crash costs \(-10\) as before. A reward only
+at the goal is \emph{sparse}: the robot would find it by chance, and rarely. So it is also paid for every step that
+brings it nearer, a \emph{dense} reward. \thema{potential(pose, goal)} (given) says how good a pose is for the goal,
 \begin{equation*}
   \Phi = -2 \cdot d + 1 \cdot \cos\beta ,
 \end{equation*}
@@ -603,8 +602,7 @@ rooms, G \((19.75, 13.75)\) & & & \\
 \end{itemize}
 
 \begin{checkpoint}
-\thema{python3 check.py 4} passes and the robot drives the round. It learned to go somewhere with a table of
-135 states. What it cannot learn this way is a plan: a goal behind a wall needs a map, as in lab 5.
+\thema{python3 check.py 4} passes and \cref{tab:goal} is filled in.
 \end{checkpoint}
 
 \clearpage
@@ -629,7 +627,8 @@ python3 student/train.py --reward alive --name alive
 \begin{itemize}
   \item What does the robot do? Is that what the reward asked for?
   \item Why is this the best way to collect \(+0.1\) per step? Which action keeps the robot away from every wall?
-  \item The script calls this the hard part of RL: the reward is the only thing the robot knows about your
-        intention. Find another reward for this robot that looks right but is not.
+  \item The script lists this under reward design: a poorly shaped reward leads to \emph{reward hacking}, the
+        policy exploits the reward instead of solving the task. Find another reward for this robot that looks
+        right but is not.
 \end{itemize}
 \end{document}

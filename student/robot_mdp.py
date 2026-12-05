@@ -6,13 +6,13 @@ what it is told (the reward).
 
 The state is three numbers of the scan, each one coarse: how close is the nearest echo on the left, ahead and on
 the right, as near / mid / far. Three digits with three values each: 27 states. The robot does not know where it
-is in the hall. It only knows what is around it, and that is why a table it learned in one hall also drives in
-another one.
+is in the hall, only what is around it.
 
 You write sector_distances (STUDENT 1.1), state (STUDENT 1.2) and reward (STUDENT 1.3).
 
 Task 4 adds a goal: where it lies seen from the robot is one more digit of the state, five values (goal_sector,
-STUDENT 4.1), so 27 * 5 = 135 states; and the reward pays for getting closer to the goal and for turning towards it (goal_reward, STUDENT 4.2).
+STUDENT 4.1), so 27 * 5 = 135 states; and the reward pays for getting closer to the goal and for turning towards
+it (goal_reward, STUDENT 4.2).
 """
 import math
 
