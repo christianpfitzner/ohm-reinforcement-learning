@@ -117,6 +117,8 @@ Q-learning of the script: a table with one value per state and action, improved 
         window, about 200 times faster than real time. Two minutes are some hours of driving.
   \item \textbf{Task 3}, the table drives: with ROS, in the simulator window, first in the course, then in the
         hall of lab 5, which the robot has never seen.
+  \item \textbf{Task 4}, a goal: the direction to the goal becomes part of the state, and the reward pays for
+        getting there. The robot learns to drive a round of goals through the course.
 \end{itemize}
 
 \begin{figure}[ht]
@@ -136,12 +138,13 @@ Q-learning of the script: a table with one value per state and action, improved 
 min & task & done when \\
 \midrule
 0--10 & Getting started & the grid runs \\
-10--45 & \cref{sec:task0} The grid & \cref{tab:grid} is filled in \\
-45--85 & \cref{sec:task1} The robot as an MDP & \thema{python3 check.py 1} passes \\
-85--95 & break & \\
-95--140 & \cref{sec:task2} Training & \cref{tab:train} is filled in \\
-140--170 & \cref{sec:task3} The table drives & \cref{tab:drive} is filled in \\
-170--180 & \cref{sec:extra} Extra task: reward hacking & if time is left \\
+10--40 & \cref{sec:task0} The grid & \cref{tab:grid} is filled in \\
+40--70 & \cref{sec:task1} The robot as an MDP & \thema{python3 check.py 1} passes \\
+70--80 & break & \\
+80--115 & \cref{sec:task2} Training & \cref{tab:train} is filled in \\
+115--140 & \cref{sec:task3} The table drives & \cref{tab:drive} is filled in \\
+140--180 & \cref{sec:task4} A goal & \cref{tab:goal} is filled in \\
+& \cref{sec:extra} Extra task: reward hacking & if time is left \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -182,8 +185,8 @@ source install/setup.bash
 \end{lstlisting}
 You do not need to build again after a change to your code.
 
-\paragraph{Your files.} \datei{student/gridworld.py} (task 0), \datei{student/robot\_mdp.py} (task 1) and
-\datei{student/train.py} (task 2). You write only the few lines in the middle, marked
+\paragraph{Your files.} \datei{student/gridworld.py} (task 0), \datei{student/robot\_mdp.py} (tasks 1 and 4)
+and \datei{student/train.py} (task 2). You write only the few lines in the middle, marked
 \begin{lstlisting}
 # the TD target: r + gamma * the largest Q of s_next, ...
 # TODO STUDENT 0.2
@@ -216,11 +219,11 @@ python3 hint.py 0.2
 \thema{python3 hint.py} alone shows the hints you have opened. Try on your own first: the hints notice
 when you ask too early.
 
-\paragraph{Terminals.} Tasks 0 to 2 need one terminal in the folder \datei{ohm-reinforcement-learning}. Task 3
-needs two more, sourced: the simulator and the monitor in terminal 1, the robot in terminal 2.
+\paragraph{Terminals.} Tasks 0 to 2 need one terminal in the folder \datei{ohm-reinforcement-learning}. Tasks 3
+and 4 need two more, sourced: the simulator and the monitor in terminal 1, the robot in terminal 2.
 
 \clearpage
-\section{Task 0: Q-learning on the grid\minutes{35}}
+\section{Task 0: Q-learning on the grid\minutes{30}}
 \label{sec:task0}
 \running{}{python3 student/gridworld.py}
 
@@ -302,7 +305,7 @@ of the grid.
 \end{checkpoint}
 
 \clearpage
-\section{Task 1: the robot as an MDP\minutes{40}}
+\section{Task 1: the robot as an MDP\minutes{30}}
 \label{sec:task1}
 \running{}{python3 check.py 1}
 
@@ -376,7 +379,7 @@ fill them in by driving.
 \end{checkpoint}
 
 \clearpage
-\section{Task 2: training in the course\minutes{45}}
+\section{Task 2: training in the course\minutes{35}}
 \label{sec:task2}
 \running{}{python3 student/train.py}
 
@@ -451,7 +454,7 @@ rule like ``turn when the front is near''. The robot found it in the rewards.
 \end{checkpoint}
 
 \clearpage
-\section{Task 3: the table drives\minutes{30}}
+\section{Task 3: the table drives\minutes{25}}
 \label{sec:task3}
 \running{ros2 launch ohm\_reinforcement\_learning rl.launch.py}{ros2 run ohm\_reinforcement\_learning drive\_node.py}
 
@@ -500,12 +503,108 @@ rooms & & & & \\
   \item In the figure the robot gets stuck turning next to a pillar. Which state does it see there, and why does
         turning not change it?
   \item The robot drives, but it goes nowhere in particular. What would the state and the reward need so that
-        it drives to a goal?
+        it drives to a goal? Task 4 does it.
 \end{itemize}
 
 \begin{checkpoint}
 The table drives the robot with ROS as it did in the training. A state built from what the robot sees, not from
 where it is, carries over to another hall.
+\end{checkpoint}
+
+\clearpage
+\section{Task 4: a goal\minutes{40}}
+\label{sec:task4}
+\running{ros2 launch ohm\_reinforcement\_learning rl.launch.py}{ros2 run ohm\_reinforcement\_learning drive\_node.py -\kern0pt-ros-args -p task:=goal}
+
+So far the robot drives anywhere, as long as it touches nothing. Now it is to get somewhere. Two things change.
+
+\paragraph{The state} gets one more digit: where the goal lies, seen from the robot. The angle \(\beta\) between
+the heading and the direction to the goal falls into one of five sectors: \emph{ahead} (\(|\beta| \le
+20^\circ\)), \emph{left} or \emph{right} (up to \(90^\circ\)), \emph{behind left} or \emph{behind right}. The state
+of the scan times 5 plus the sector: \(27 \cdot 5 = 135\) states.
+\begin{equation*}
+  \beta = \operatorname{wrap}\bigl(\operatorname{atan2}(y_g - y,\ x_g - x) - \theta\bigr)
+\end{equation*}
+\(\operatorname{wrap}\) brings the angle into \((-\pi, \pi]\): without it, \(350^\circ\) would be behind the robot
+although it is \(10^\circ\) to its right.
+
+\begin{todo}{4.1}
+\datei{robot\_mdp.py}, \thema{goal\_sector(pose, goal)}: \(\beta\) in degrees, then the number of the sector,
+0 to 4 in the order of \thema{GOAL\_SECTORS}.
+\end{todo}
+
+\paragraph{The reward.} The goal pays \(+10\) and ends the episode, a crash costs \(-10\) as before. On the way, a
+reward only at the goal would be found by chance and rarely: the robot is also paid for every step that brings
+it nearer. \thema{potential(pose, goal)} (given) says how good a pose is for the goal,
+\begin{equation*}
+  \Phi = -2 \cdot d + 1 \cdot \cos\beta ,
+\end{equation*}
+with \(d\) the distance to the goal in m. It grows when the robot gets closer and when it turns towards the goal.
+The reward of a step is what it gained, \(r = \Phi_\text{after} - \Phi_\text{before} - 0.05\): a step that
+leads nowhere costs \(0.05\). The goal is reached closer than 0.4\,m.
+
+\begin{todo}{4.2}
+\datei{robot\_mdp.py}, \thema{goal\_reward(crashed, reached, before, after)}: \thema{CRASH}, \thema{GOAL}, or
+\thema{after - before + STEP}.
+\end{todo}
+
+\paragraph{Training.} The loop is yours from task 2, with the goal: every episode a new random goal at least 2\,m
+away, 1500 episodes, the learning rate falls from 0.2 to 0.02. About two minutes:
+\begin{lstlisting}
+python3 student/train.py --task goal
+\end{lstlisting}
+
+\begin{seebox}
+  \raggedright{\footnotesize\color{ohmgrey}\thema{python3 student/train.py -{}-task goal} (the numbers change from run
+    to run):}
+  \lstinputlisting[basicstyle=\ttfamily\scriptsize, aboveskip=2pt, belowskip=0pt, xleftmargin=4pt,
+                   framexleftmargin=3pt, breakindent=1.5em]{figures/term_goal_train.txt}
+\end{seebox}
+
+\paragraph{The round.} With ROS the node now also reads the robot's true pose (\thema{/muster/truth}) and drives
+to five goals of the course one after the other (green in the figure below), then starts again. Terminal 2 says when a goal
+is reached, the monitor counts them.
+
+\expected[The round of five goals (green, in this order), 120\,s. Red: the path.]{goal}
+
+\paragraph{Another hall.} Start terminal 1 with \thema{world:=rooms}, then give the node one goal of your own,
+first one in the room next door, then G of lab 5:
+\begin{lstlisting}
+ros2 run ohm_reinforcement_learning drive_node.py --ros-args -p task:=goal -p goals:="[12.0, 13.0]"
+\end{lstlisting}
+\begin{lstlisting}
+ros2 run ohm_reinforcement_learning drive_node.py --ros-args -p task:=goal -p goals:="[19.75, 13.75]"
+\end{lstlisting}
+
+\begin{table}[ht]\centering
+\renewcommand{\arraystretch}{1.4}
+\caption{A goal. Fill in.}
+\label{tab:goal}
+\begin{tabular}{@{}p{4.6cm}p{3.2cm}p{2.4cm}p{5.0cm}@{}}
+\toprule
+ & goals reached & contacts & where it gets stuck, if \\
+\midrule
+test of \thema{train.py} & \hspace{1.6em} of 20 & & \\
+the round, 2 minutes & & & \\
+rooms, \((12.0, 13.0)\) & & & \\
+rooms, G \((19.75, 13.75)\) & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item A turn on the spot does not bring the robot closer. Why does it still pay to turn towards the goal?
+        What would happen without the \(\cos\beta\) in \(\Phi\)?
+  \item The step reward pays for getting nearer. Could the robot collect reward by driving towards the goal and
+        away again, back and forth? Add up \(\Phi_\text{after} - \Phi_\text{before}\) over a whole trip.
+  \item Why does the robot reach the goal in the room next door, but not G? Compare with the reactive
+        navigation of lab 5: which method of that lab gets to G, and what does it know that the table does not?
+  \item The state knows where the goal lies, but not how far it is. When would the distance help?
+\end{itemize}
+
+\begin{checkpoint}
+\thema{python3 check.py 4} passes and the robot drives the round. It learned to go somewhere with a table of
+135 states. What it cannot learn this way is a plan: a goal behind a wall needs a map, as in lab 5.
 \end{checkpoint}
 
 \clearpage

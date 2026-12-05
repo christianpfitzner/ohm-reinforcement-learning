@@ -99,6 +99,32 @@ def test_the_solution_learns_to_drive_without_crashes(tmp_path, monkeypatch):
     assert (tmp_path / "runs" / "learning_check.png").exists()
 
 
+def test_the_round_of_the_node_is_free_and_far_enough():
+    hall = Hall("course")
+    with open(os.path.join(ROOT, "student", "drive_node.py"), encoding="utf-8") as handle:
+        text = handle.read()
+    values = [float(v) for v in re.search(r'"goals": \[([^\]]*)\]', text).group(1).split(",")]
+    goals = list(zip(values[0::2], values[1::2]))
+    assert len(goals) == 5
+    for a, b in zip(goals, goals[1:] + goals[:1]):
+        assert hall.clearance(*a) >= CLEAR - 1e-9 and math.dist(a, b) >= 2.0, (a, b)
+    tools = os.path.join(ROOT, "tools", "make_figures.py")
+    if os.path.exists(tools):
+        with open(tools, encoding="utf-8") as handle:
+            assert f"DRIVE_GOALS = {values}" in handle.read(), "the figure drives the round of the node"
+
+
+def test_the_goal_training_runs(tmp_path, monkeypatch):
+    solution_or_skip()
+    import train
+    original = paths.lab_file
+    monkeypatch.setattr(paths, "lab_file", lambda *parts: str(tmp_path.joinpath(*parts))
+                        if parts[:1] == ("runs",) else original(*parts))
+    assert train.main(["--task", "goal", "--episodes", "60", "--name", "g"]) == 0
+    q = np.load(tmp_path / "runs" / "q_g.npy")
+    assert q.shape == (135, 5) and np.count_nonzero(q) > 30
+
+
 def test_launch_file_has_its_arguments():
     if not shutil.which("ros2"):
         pytest.skip("ROS 2 is not sourced")
@@ -123,5 +149,5 @@ def test_check_finds_the_lab_and_lists_every_block(capsys):
     assert check.find_root() == ROOT
     assert check.main([]) == 0
     out = capsys.readouterr().out
-    for block in ("0.1", "0.2", "task 0", "1.1", "1.2", "1.3", "2.1", "Z.1"):
+    for block in ("0.1", "0.2", "task 0", "1.1", "1.2", "1.3", "2.1", "4.1", "4.2", "Z.1"):
         assert f"\n{block} " in out, block

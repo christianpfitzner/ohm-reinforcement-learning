@@ -10,6 +10,7 @@ from the start of the run:
     nearest    the shortest range of any scan, m (the robot is about 0.36 m long and 0.32 m wide)
     contacts   touches of a wall or a pillar, from /sim/robots
     actions    how often the robot chose to drive ahead, an arc, a turn on the spot, in percent
+    goals      task 4: the goals reached, and the distance to the next one
 """
 import json
 import math
@@ -72,7 +73,9 @@ class MonitorNode(Node):
         share = " ".join(f"{name} {100 * n / total:.0f}" for name, n in counts.items())
         self.get_logger().info(
             f"t {self.info['t'] - self.run['t0']:5.1f} s | driven {self.run['driven']:5.2f} m | nearest "
-            f"{self.run['nearest']:4.2f} m | contacts {self.contacts - self.run['contacts']} | {share} %")
+            f"{self.run['nearest']:4.2f} m | contacts {self.contacts - self.run['contacts']} | {share} %"
+            + (f" | goals {self.info['reached']}, next {math.hypot(self.info['goal'][0] - self.pose[0], self.info['goal'][1] - self.pose[1]):.1f} m"
+               if self.info.get("goal") and self.pose else ""))
 
 
 def main() -> None:

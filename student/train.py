@@ -5,6 +5,7 @@ without a window, about 200 times faster than real time.
     python3 student/train.py                              600 episodes in the course: runs/q_course.npy
     python3 student/train.py --gamma 0.5 --name gamma05   the same with another discount factor
     python3 student/train.py --reward alive --name alive  extra task: the reward of reward_alive
+    python3 student/train.py --task goal                  task 4: drive to goals, runs/q_goal.npy
 
 An episode starts at a random free pose and ends with a crash or after --steps actions (250 = 50 s).
 epsilon falls from 1 (only random actions) to 0.05 over the first half of the episodes, then stays.
@@ -14,7 +15,9 @@ At the end the table drives 20 times 60 s without exploration (the test), and th
     runs/learning_<name>.png    return and crashes per episode
     runs/learning_<name>.csv    the same as numbers
 
-You write one block: STUDENT 2.1, one step of the robot inside run_episode.
+You write one block: STUDENT 2.1, one step of the robot inside run_episode. Task 4 (--task goal) runs the same
+loop with a goal, in run_goal_episode: 1500 episodes, each with a new random goal, the table 135 x 5, and alpha
+falls from 0.2 to 0.02 over the episodes: the goals change all the time, the late episodes only fine-tune.
 """
 import argparse
 import csv
@@ -32,7 +35,7 @@ import numpy as np                                            # noqa: E402
 import gridworld                                              # noqa: E402
 import robot_mdp                                              # noqa: E402
 from ohm_reinforcement_learning import paths                  # noqa: E402
-from ohm_reinforcement_learning.env import DT, Hall           # noqa: E402
+from ohm_reinforcement_learning.env import DT, REACH, Hall    # noqa: E402
 
 REWARDS = {"default": robot_mdp.reward, "alive": robot_mdp.reward_alive}
 
@@ -56,6 +59,50 @@ def run_episode(hall, q, epsilon, alpha, gamma, rng, reward_fn=robot_mdp.reward,
         if crashed:
             break
     return total, k, crashed
+
+
+def run_goal_episode(hall, q, epsilon, alpha, gamma, rng, steps=300):
+    """Task 4: one episode with a goal, the loop of run_episode with goal_state and goal_reward. It ends with a
+    crash, at the goal, or after `steps` actions. Returns (return, actions, crashed, reached)."""
+    angles, ranges = hall.reset(rng)
+    goal = hall.random_goal(rng)
+    s, before = robot_mdp.goal_state(angles, ranges, hall.pose(), goal), robot_mdp.potential(hall.pose(), goal)
+    total, crashed, reached, k = 0.0, False, False, 0
+    for k in range(1, steps + 1):
+        a = gridworld.epsilon_greedy(q[s], epsilon, rng)
+        _, vx, omega = robot_mdp.ACTIONS[a]
+        angles, ranges, crashed = hall.step(vx, omega)
+        after = robot_mdp.potential(hall.pose(), goal)
+        reached = hall.distance(goal) < REACH
+        r = robot_mdp.goal_reward(crashed, reached, before, after)
+        s_next = robot_mdp.goal_state(angles, ranges, hall.pose(), goal)
+        gridworld.td_update(q, s, a, r, s_next, crashed or reached, alpha, gamma)
+        s, before = s_next, after
+        total += r
+        if crashed or reached:
+            break
+    return total, k, crashed, reached
+
+
+def test_goals(hall, q, rng, runs=20, steps=300):
+    """Task 4 without exploration: `runs` drives to a random goal, at most `steps` actions each.
+    (reached, crashes, mean s to the goal of those reached)."""
+    reached, crashes, seconds = 0, 0, []
+    for _ in range(runs):
+        angles, ranges = hall.reset(rng)
+        goal = hall.random_goal(rng)
+        for k in range(1, steps + 1):
+            s = robot_mdp.goal_state(angles, ranges, hall.pose(), goal)
+            _, vx, omega = robot_mdp.ACTIONS[int(np.argmax(q[s]))]
+            angles, ranges, crashed = hall.step(vx, omega)
+            if crashed:
+                crashes += 1
+                break
+            if hall.distance(goal) < REACH:
+                reached += 1
+                seconds.append(k * DT)
+                break
+    return reached, crashes, float(np.mean(seconds)) if seconds else float("nan")
 
 
 def test(hall, q, rng, runs=20, steps=300):
@@ -114,43 +161,59 @@ def plot(log, path, title):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Q-learning for the robot in the simulator, without window.")
+    ap.add_argument("--task", default="drive", choices=("drive", "goal"), help="drive (task 2) or goal (task 4)")
     ap.add_argument("--world", default="course", help="course (default) or rooms")
-    ap.add_argument("--episodes", type=int, default=600)
-    ap.add_argument("--steps", type=int, default=250, help="actions per episode at most (0.2 s each)")
+    ap.add_argument("--episodes", type=int, help="default: 600 for drive, 1500 for goal")
+    ap.add_argument("--steps", type=int, help="actions per episode at most (0.2 s each); default 250, goal 300")
     ap.add_argument("--alpha", type=float, default=0.2, help="learning rate")
     ap.add_argument("--gamma", type=float, default=0.9, help="discount factor")
     ap.add_argument("--reward", default="default", choices=sorted(REWARDS), help="reward (alive: extra task)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--name", default="", help="name of the run in runs/ (default: the world)")
     a = ap.parse_args(argv)
-    name = a.name or a.world
+    goal = a.task == "goal"
+    a.episodes = a.episodes or (1500 if goal else 600)
+    a.steps = a.steps or (300 if goal else 250)
+    name = a.name or ("goal" if goal else a.world)
     rng = np.random.default_rng(a.seed)
     hall = Hall(a.world, seed=a.seed)
-    q = np.zeros((robot_mdp.N_STATES, len(robot_mdp.ACTIONS)))
+    q = np.zeros((robot_mdp.N_GOAL_STATES if goal else robot_mdp.N_STATES, len(robot_mdp.ACTIONS)))
     log, start, every = [], time.time(), max(1, a.episodes // 12)
-    print(f"Q-learning in the {a.world}: {a.episodes} episodes of at most {a.steps * DT:.0f} s, alpha {a.alpha}, "
-          f"gamma {a.gamma}, reward {a.reward}")
+    print(f"Q-learning in the {a.world}{', a new goal every episode' if goal else ''}: {a.episodes} episodes of at "
+          f"most {a.steps * DT:.0f} s, alpha {a.alpha}, gamma {a.gamma}, reward {'goal' if goal else a.reward}")
     for episode in range(1, a.episodes + 1):
         epsilon = max(0.05, 1.0 - (episode - 1) / (a.episodes / 2))
-        total, steps, crashed = run_episode(hall, q, epsilon, a.alpha, a.gamma, rng, REWARDS[a.reward], a.steps)
-        log.append((episode, total, steps, crashed, epsilon))
+        if goal:
+            alpha = max(0.02, a.alpha * (1.0 - (episode - 1) / a.episodes))
+            total, steps, crashed, reached = run_goal_episode(hall, q, epsilon, alpha, a.gamma, rng, a.steps)
+        else:
+            total, steps, crashed = run_episode(hall, q, epsilon, a.alpha, a.gamma, rng, REWARDS[a.reward], a.steps)
+            reached = False
+        log.append((episode, total, steps, crashed, epsilon, reached))
         if episode % every == 0:
             last = log[-every:]
             print(f"episode {episode:4d} | return {np.mean([r[1] for r in last]):6.1f} | "
                   f"{np.mean([r[2] for r in last]) * DT:4.0f} s | crashes {sum(r[3] for r in last):3d} of "
-                  f"{len(last)} | epsilon {epsilon:4.2f} | {time.time() - start:4.0f} s", flush=True)
-    crashes, driven = test(hall, q, rng)
-    print(f"\ntest without exploration: {crashes} crashes in 20 drives of 60 s, {driven:.1f} m per drive\n")
-    print(policy_table(q))
+                  f"{len(last)}" + (f" | goals {sum(r[5] for r in last):3d}" if goal else "") +
+                  f" | epsilon {epsilon:4.2f} | {time.time() - start:4.0f} s", flush=True)
+    if goal:
+        reached, crashes, seconds = test_goals(hall, q, rng)
+        print(f"\ntest without exploration: {reached} of 20 goals reached within 60 s (in {seconds:.1f} s on "
+              f"average), {crashes} crashes")
+    else:
+        crashes, driven = test(hall, q, rng)
+        print(f"\ntest without exploration: {crashes} crashes in 20 drives of 60 s, {driven:.1f} m per drive\n")
+        print(policy_table(q))
     folder = paths.lab_file("runs")
     os.makedirs(folder, exist_ok=True)
     np.save(os.path.join(folder, f"q_{name}.npy"), q)
     with open(os.path.join(folder, f"learning_{name}.csv"), "w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["episode", "return", "steps", "crashed", "epsilon"])
+        writer.writerow(["episode", "return", "steps", "crashed", "epsilon", "reached"])
         writer.writerows(log)
     plot(log, os.path.join(folder, f"learning_{name}.png"),
-         f"{name}: alpha {a.alpha}, gamma {a.gamma}, reward {a.reward}; test: {crashes} of 20 crash")
+         f"{name}: alpha {a.alpha}, gamma {a.gamma}; test: " +
+         (f"{reached} of 20 goals, {crashes} crashes" if goal else f"{crashes} of 20 crash"))
     print(f"\nwritten: runs/q_{name}.npy, runs/learning_{name}.png, runs/learning_{name}.csv")
     return 0
 

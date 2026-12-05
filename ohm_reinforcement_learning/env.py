@@ -3,6 +3,7 @@
     hall = Hall("course", seed=1)
     angles, ranges = hall.reset(rng)                       # a random free start pose
     angles, ranges, crashed = hall.step(vx, omega)         # drive DT s with this command, then scan
+    goal = hall.random_goal(rng)                           # task 4: a free point at least 2 m away
 
 It is the same physics as the simulator with ROS (the robot's mass, the wheels, the walls), only stepped as fast
 as the computer can: about 200 times faster than real time. Two things are cheaper than in the window: 36 beams
@@ -17,7 +18,8 @@ from .scan import arrays
 DT = 0.2                    # s per action: the robot decides 5 times per second
 BEAMS = 36                  # beams of the training scan; ROS has 360, the state is the same
 RANGE_MAX = 4.0             # m: farther is "far" anyway
-CLEAR = 0.6                 # m from the nearest wall or pillar to a start pose
+CLEAR = 0.6                 # m from the nearest wall or pillar to a start pose or a goal
+REACH = 0.4                 # m: a goal closer than this is reached
 WORLDS = {                  # name: (config of this lab, world file of this lab or None = the simulator's own)
     "course": ("course.json", "course.txt"),
     "rooms": ("rooms.json", None),
@@ -72,16 +74,31 @@ class Hall:
         self.robot.pose = Pose(x, y, theta)
         self.engine.set_cmd_vel("rl", Twist(0.0, 0.0, 0.0))
 
+    def free_point(self, rng):
+        """A random point of the hall at least CLEAR from every wall and pillar."""
+        wide, high = self.world.size
+        while True:
+            x, y = rng.uniform(0.0, wide), rng.uniform(0.0, high)
+            if self.clearance(x, y) >= CLEAR:
+                return x, y
+
+    def random_goal(self, rng, at_least=2.0):
+        """Task 4: a free point at least `at_least` m from the robot."""
+        while True:
+            goal = self.free_point(rng)
+            if self.distance(goal) >= at_least:
+                return goal
+
+    def distance(self, goal):
+        """m from the robot to the point `goal` (x, y)."""
+        x, y, _ = self.pose()
+        return math.hypot(goal[0] - x, goal[1] - y)
+
     def reset(self, rng=None, pose=None):
         """A new episode: the robot at `pose` (x, y, theta), or at a random free pose; returns the first scan."""
         rng = rng or random.Random()
         if pose is None:
-            wide, high = self.world.size
-            while True:
-                x, y = rng.uniform(0.0, wide), rng.uniform(0.0, high)
-                if self.clearance(x, y) >= CLEAR:
-                    pose = (x, y, rng.uniform(-math.pi, math.pi))
-                    break
+            pose = (*self.free_point(rng), rng.uniform(-math.pi, math.pi))
         self.put(*pose)
         self.steps = 0
         return self.scan()

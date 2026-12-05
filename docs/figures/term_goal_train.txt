@@ -1,0 +1,14 @@
+Q-learning in the course, a new goal every episode: 1500 episodes of at most 60 s, alpha 0.2, gamma 0.9, reward goal
+episode  125 | return  -11.4 |   12 s | crashes 120 of 125 | goals   5 | epsilon 0.83 |    5 s
+episode  250 | return   -6.6 |   15 s | crashes 103 of 125 | goals  21 | epsilon 0.67 |   12 s
+episode  375 | return   -3.4 |   16 s | crashes  91 of 125 | goals  34 | epsilon 0.50 |   18 s
+episode  500 | return   -0.2 |   17 s | crashes  76 of 125 | goals  49 | epsilon 0.33 |   26 s
+episode  625 | return    2.5 |   18 s | crashes  63 of 125 | goals  62 | epsilon 0.17 |   34 s
+episode  750 | return    5.9 |   19 s | crashes  45 of 125 | goals  80 | epsilon 0.05 |   42 s
+episode  875 | return    9.5 |   20 s | crashes  24 of 125 | goals 100 | epsilon 0.05 |   50 s
+episode 1000 | return    7.3 |   23 s | crashes  35 of 125 | goals  89 | epsilon 0.05 |   60 s
+episode 1125 | return   10.4 |   25 s | crashes  18 of 125 | goals 105 | epsilon 0.05 |   70 s
+episode 1250 | return   12.0 |   21 s | crashes  16 of 125 | goals 108 | epsilon 0.05 |   80 s
+episode 1375 | return   13.5 |   21 s | crashes   8 of 125 | goals 116 | epsilon 0.05 |   88 s
+episode 1500 | return   13.6 |   21 s | crashes  10 of 125 | goals 114 | epsilon 0.05 |   97 s
+test without exploration: 19 of 20 goals reached within 60 s (in 15.9 s on average), 1 crashes

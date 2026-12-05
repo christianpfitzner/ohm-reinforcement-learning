@@ -182,6 +182,54 @@ def test_task2_1_uses_the_reward_it_is_given():
     assert total == pytest.approx(3.0), "reward_fn, not robot_mdp.reward"
 
 
+# ------------------------------------------------------------------ task 4
+
+@pytest.mark.parametrize("goal, g", [
+    ((3.0, 2.0), 0),             # straight ahead
+    ((3.0, 2.3), 0),             # 17 deg to the left: still ahead
+    ((2.0, 4.0), 1),             # 90 deg to the left
+    ((3.0, 1.0), 2),             # 45 deg to the right
+    ((0.0, 2.5), 3),             # behind, a little to the left
+    ((0.0, 1.5), 4),             # behind, a little to the right
+])
+def test_task4_1_where_the_goal_lies(goal, g):
+    assert robot_mdp.goal_sector((2.0, 2.0, 0.0), goal) == g, robot_mdp.GOAL_SECTORS[g]
+
+
+def test_task4_1_relative_to_the_heading():
+    pose = (0.0, 0.0, math.radians(170.0))                   # facing almost -x
+    assert robot_mdp.goal_sector(pose, (-5.0, 0.0)) == 0, "10 deg off the heading: ahead"
+    assert robot_mdp.goal_sector(pose, (-5.0, -5.0)) == 1, "225 deg in the hall is 55 deg to the left: wrap"
+    assert robot_mdp.goal_sector(pose, (5.0, 0.5)) == 4, "almost behind, on the right side of the robot"
+
+
+def test_task4_1_the_borders():
+    assert robot_mdp.goal_sector((0.0, 0.0, 0.0), (math.cos(math.radians(19.9)), math.sin(math.radians(19.9)))) == 0
+    assert robot_mdp.goal_sector((0.0, 0.0, 0.0), (math.cos(math.radians(89.9)), math.sin(math.radians(89.9)))) == 1
+    assert robot_mdp.goal_sector((0.0, 0.0, 0.0), (math.cos(math.radians(-90.1)), math.sin(math.radians(-90.1)))) == 4
+
+
+def test_task4_2_crash_and_goal_end_the_episode_with_their_reward():
+    assert robot_mdp.goal_reward(True, False, 2.0, 1.9) == robot_mdp.CRASH
+    assert robot_mdp.goal_reward(False, True, 0.45, 0.38) == robot_mdp.GOAL
+    assert robot_mdp.goal_reward(True, True, 0.45, 0.38) == robot_mdp.CRASH, "a crash at the goal is a crash"
+
+
+def test_task4_2_the_gain_in_potential_pays():
+    assert robot_mdp.goal_reward(False, False, -4.0, -3.8) == pytest.approx(0.2 + robot_mdp.STEP), "after - before"
+    assert robot_mdp.goal_reward(False, False, -4.0, -4.3) == pytest.approx(-0.3 + robot_mdp.STEP)
+    assert robot_mdp.goal_reward(False, False, -4.0, -4.0) == pytest.approx(robot_mdp.STEP), "standing costs a step"
+
+
+def test_task4_2_closer_and_turned_towards_the_goal_pays():
+    goal = (5.0, 0.0)
+    start = robot_mdp.potential((0.0, 0.0, math.pi / 2), goal)            # 5 m away, goal on the right
+    turned = robot_mdp.potential((0.0, 0.0, 0.0), goal)                   # turned towards it
+    closer = robot_mdp.potential((1.0, 0.0, 0.0), goal)                   # and 1 m closer
+    assert robot_mdp.goal_reward(False, False, start, turned) == pytest.approx(robot_mdp.HEADING + robot_mdp.STEP)
+    assert robot_mdp.goal_reward(False, False, turned, closer) == pytest.approx(robot_mdp.PROGRESS + robot_mdp.STEP)
+
+
 # ------------------------------------------------------------------ extra task
 
 def test_extra_Z1_alive_pays_the_same_for_every_action():

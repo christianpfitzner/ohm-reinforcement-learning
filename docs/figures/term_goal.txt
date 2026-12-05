@@ -1,0 +1,16 @@
+terminals 2 and 1:
+[drive]: GOAL 1 (4.0, 5.5) reached after 13.4 s
+[monitor]: t  20.0 s | driven  7.28 m | contacts 0 | ahead 82 arc 14 turn 4 % | goals 1
+[drive]: GOAL 2 (9.0, 7.6) reached after 15.2 s
+[drive]: GOAL 3 (10.9, 5.8) reached after 7.4 s
+[monitor]: t  40.0 s | driven 14.65 m | contacts 0 | ahead 80 arc 18 turn 2 % | goals 3
+[drive]: GOAL 4 (10.8, 1.2) reached after 12.0 s
+[monitor]: t  60.0 s | driven 21.94 m | contacts 0 | ahead 79 arc 19 turn 2 % | goals 4
+[drive]: GOAL 5 (6.8, 3.0) reached after 13.8 s
+[drive]: GOAL 1 (4.0, 5.5) reached after 12.0 s
+[monitor]: t  80.0 s | driven 28.77 m | contacts 0 | ahead 76 arc 23 turn 2 % | goals 6
+[drive]: GOAL 2 (9.0, 7.6) reached after 15.2 s
+[drive]: GOAL 3 (10.9, 5.8) reached after 7.6 s
+[monitor]: t 100.0 s | driven 36.19 m | contacts 0 | ahead 76 arc 22 turn 1 % | goals 8
+[drive]: GOAL 4 (10.8, 1.2) reached after 12.0 s
+[monitor]: t 120.0 s | driven 43.40 m | contacts 0 | ahead 76 arc 23 turn 1 % | goals 9
